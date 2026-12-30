@@ -209,9 +209,8 @@ impl<C: Connect> Job<C> {
 
         let mut tries = 0;
         loop {
-            self.go_on()?;
-            (self.report)(Step::Adding);
             let snapshot = self.snapshot("latest").await?;
+            (self.report)(Step::Adding);
             let merge = library::merge(&snapshot.file, plan, &self.places.work)?;
             merge.notes.iter().for_each(note);
             self.go_on()?;

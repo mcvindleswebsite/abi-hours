@@ -25,6 +25,13 @@ jobs:
             core/target
           key: core-tests-${{ hashFiles('core/Cargo.lock') }}
       - run: cd core && cargo test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Add songs to a stand-in iPhone
+        run: |
+          pip install cryptography
+          sudo env "PATH=$PATH" "HOME=$HOME" core/tests/end-to-end.sh
 
   app:
     runs-on: macos-26

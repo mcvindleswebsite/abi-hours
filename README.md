@@ -36,7 +36,7 @@ Apple doesn't support any of this, and a future iOS may keep its library differe
 
 | | |
 | --- | --- |
-| `core/` | The Rust half: reading files, pairing, the connection, the library. `cargo test` runs it against a copy of iOS 27.2's library layout and a stand-in for the phone. |
+| `core/` | The Rust half: reading files, pairing, the connection, the library. `cargo test` runs it against a copy of iOS 27.2's library layout, and `tests/end-to-end.sh` (Linux, as root) adds songs to a stand-in iPhone the whole way: pairing, tunnel, files, library, restart. |
 | `LoadIn/` | The app, in SwiftUI. |
 | `.github/workflows/` | *Build IPA* makes the unsigned IPA. *Checks* runs the tests and puts pictures of every screen on the `screenshots` branch. |
 

@@ -101,7 +101,14 @@ struct QueuedSong: Identifiable, Codable, Equatable {
 
 /// Where this app keeps things.
 enum Files {
-    static let support = folder(URL.applicationSupportDirectory.appending(path: "Load In"))
+    static let support: URL = {
+        var url = folder(URL.applicationSupportDirectory.appending(path: "Load In"))
+        // Nothing here is worth the room in an iCloud backup, and the pairing is for this iPhone only.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        return url
+    }()
     static let songs = folder(support.appending(path: "Songs"))
     static let work = folder(support.appending(path: "Work"))
     /// Copies of the music library from before songs were added.

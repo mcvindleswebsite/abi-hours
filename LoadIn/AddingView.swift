@@ -14,6 +14,8 @@ struct AddingView: View {
                     CoverView(song: app.adder.current, size: 220)
                 }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: cover)
+                // Each song comes in from the top, instead of the last one coming back up.
+                .id(app.adder.current?.id)
                 .accessibilityHidden(true)
                 VStack(spacing: 10) {
                     words
@@ -113,10 +115,7 @@ struct AddingView: View {
             case "restart":
                 main("Try restarting it from here") { app.adder.restart(device: app.device) }
             default:
-                main("Try again") {
-                    app.adder.dismiss()
-                    app.add()
-                }
+                main("Try again") { app.add() }
             }
             if error.kind == "closed" {
                 other("Pair again") { app.pairAgain() }

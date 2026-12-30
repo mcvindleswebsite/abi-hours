@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// The Files browser. It hands over copies, because the other way doesn't work for apps signed by a
 /// signing service.
 struct SongPicker: UIViewControllerRepresentable {
+    /// Gets the files, or none if it was cancelled.
     var picked: ([URL]) -> Void
 
     private static let types: [UTType] = {
@@ -30,6 +31,10 @@ struct SongPicker: UIViewControllerRepresentable {
 
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
             picked(urls)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            picked([])
         }
     }
 }

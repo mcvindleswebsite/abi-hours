@@ -72,7 +72,7 @@ impl Connect for Wire {
 
 /// Where things are on this side.
 pub struct Places {
-    /// For what's being worked on. Emptied afterwards.
+    /// For what's being worked on. Emptied before and after.
     pub work: PathBuf,
     /// Where old libraries are kept.
     pub backups: PathBuf,
@@ -177,7 +177,17 @@ impl<C: Connect> Job<C> {
     /// Adds the songs. `restart` says whether to restart the phone at the end, which is needed for
     /// them to show up.
     pub async fn add(mut self, items: &[Item], restart: bool) -> Result<Outcome> {
-        std::fs::create_dir_all(&self.places.work)?;
+        self.clear_work()?;
+        let result = self.add_all(items).await;
+        self.clear_work()?;
+        let mut outcome = result?;
+        if outcome.added > 0 {
+            self.finish(restart, &mut outcome).await;
+        }
+        Ok(outcome)
+    }
+
+    async fn add_all(&mut self, items: &[Item]) -> Result<Outcome> {
         (self.report)(Step::Connecting);
         let first = self.snapshot("first").await?;
         self.clear_leftovers(&first.file).await;
@@ -199,7 +209,6 @@ impl<C: Connect> Job<C> {
         }
         result?;
         outcome.added = plan.songs.len();
-        self.finish(restart, &mut outcome).await;
         Ok(outcome)
     }
 
@@ -246,7 +255,16 @@ impl<C: Connect> Job<C> {
 
     /// Goes back to a library kept earlier.
     pub async fn restore(mut self, backup: &Path, restart: bool) -> Result<Outcome> {
-        std::fs::create_dir_all(&self.places.work)?;
+        self.clear_work()?;
+        let result = self.put_back(backup).await;
+        self.clear_work()?;
+        result?;
+        let mut outcome = Outcome::default();
+        self.finish(restart, &mut outcome).await;
+        Ok(outcome)
+    }
+
+    async fn put_back(&mut self, backup: &Path) -> Result<()> {
         (self.report)(Step::Connecting);
         let snapshot = self.snapshot("latest").await?;
         let copy = self.places.work.join("restore.sqlitedb");
@@ -261,9 +279,7 @@ impl<C: Connect> Job<C> {
         self.keep(&snapshot.file);
         self.swap().await?;
         note("went back to an earlier library");
-        let mut outcome = Outcome::default();
-        self.finish(restart, &mut outcome).await;
-        Ok(outcome)
+        Ok(())
     }
 
     // ---- the library
@@ -453,6 +469,17 @@ impl<C: Connect> Job<C> {
     }
 
     // ---- cleaning up
+
+    /// Empties the work folder, except for the note about copied files.
+    fn clear_work(&self) -> Result<()> {
+        std::fs::create_dir_all(&self.places.work)?;
+        for file in std::fs::read_dir(&self.places.work)?.flatten() {
+            if file.path() != self.uploads() {
+                _ = std::fs::remove_file(file.path());
+            }
+        }
+        Ok(())
+    }
 
     /// Written down before copying starts, so that files are never left behind unnoticed, not even
     /// if this app is closed halfway.

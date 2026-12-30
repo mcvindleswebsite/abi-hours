@@ -19,6 +19,10 @@ struct SetupView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
+                    if ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27 {
+                        Text("This needs iOS 27 or later. Before that, an iPhone can’t pair with itself.")
+                            .fontWeight(.semibold)
+                    }
                     if step == .done {
                         finished
                     } else {
@@ -34,7 +38,7 @@ struct SetupView: View {
                             Text("Lets Load In reach this iPhone. Nothing leaves your phone.")
                             Button("Turn on LocalDevVPN") { app.device.turnOnVPN() }
                         } else {
-                            Text("Lets Load In reach this iPhone. Install LocalDevVPN with Signulous first, then come back.")
+                            Text("Lets Load In reach this iPhone. Open LocalDevVPN, tap Connect and come back. If you don’t have it, install it with Signulous first.")
                         }
                     }
                     SetupStep(number: 3, title: "Pair", isDone: app.device.isPaired, isNext: step == .pair) {

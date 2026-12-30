@@ -29,6 +29,7 @@ final class SongQueue {
 
     /// Takes files over: copies made for this app are moved, others copied.
     func add(_ files: [URL]) {
+        guard !files.isEmpty else { return }
         var new: [UUID] = []
         for file in files {
             var song = QueuedSong(name: file.lastPathComponent, audio: "original")

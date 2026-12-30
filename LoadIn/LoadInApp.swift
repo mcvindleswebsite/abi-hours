@@ -99,7 +99,7 @@ final class AppModel {
     func add() {
         device.refresh()
         guard device.isPaired, device.developerMode != false else {
-            sheet = .setup
+            show(.setup)
             return
         }
         guard !device.isOnMobileDataOnly else {
@@ -108,10 +108,11 @@ final class AppModel {
         }
         guard device.vpnIsOn else {
             if Device.hasLocalDevVPN {
+                adder.dismiss()
                 addWhenReady = true
                 device.turnOnVPN()
             } else {
-                sheet = .setup
+                show(.setup)
             }
             return
         }
@@ -119,8 +120,30 @@ final class AppModel {
     }
 
     func pairAgain() {
-        adder.dismiss()
         device.forgetPairing()
-        sheet = .setup
+        show(.setup)
+    }
+
+    func restore(_ backup: URL) {
+        sheet = nil
+        Task {
+            await Self.letGo()
+            adder.restore(backup, device: device)
+        }
+    }
+
+    /// Brings up a sheet once the screen for adding is out of the way.
+    private func show(_ next: Sheet) {
+        let isCovered = adder.phase != .idle
+        adder.dismiss()
+        Task {
+            if isCovered { await Self.letGo() }
+            sheet = next
+        }
+    }
+
+    /// iOS only shows one thing at a time over a screen, and leaves out what comes too soon.
+    private static func letGo() async {
+        try? await Task.sleep(for: .milliseconds(700))
     }
 }

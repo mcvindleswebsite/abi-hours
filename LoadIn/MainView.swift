@@ -15,8 +15,11 @@ struct MainView: View {
                 }
         }
         .sheet(isPresented: $isChoosing) {
-            SongPicker { app.queue.add($0) }
-                .ignoresSafeArea()
+            SongPicker { files in
+                isChoosing = false
+                app.queue.add(files)
+            }
+            .ignoresSafeArea()
         }
         .sheet(item: $app.sheet) { sheet in
             switch sheet {

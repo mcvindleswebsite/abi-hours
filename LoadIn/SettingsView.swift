@@ -72,10 +72,7 @@ struct SettingsView: View {
                 titleVisibility: .visible,
                 presenting: chosen
             ) { backup in
-                Button("Go back and restart", role: .destructive) {
-                    dismiss()
-                    app.adder.restore(backup.file, device: app.device)
-                }
+                Button("Go back and restart", role: .destructive) { app.restore(backup.file) }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
                 Text("Songs you added since then leave Music, and playlist changes since then may be lost. Your iPhone restarts.")

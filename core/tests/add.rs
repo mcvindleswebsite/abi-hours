@@ -175,6 +175,9 @@ async fn adds_songs_and_restarts() {
         assert!(!scene.path(&format!("{l}{beside}")).exists());
     }
 
+    // Nothing left lying around on this side either.
+    assert_eq!(std::fs::read_dir(scene.places().work).unwrap().count(), 0);
+
     // Marked as a library with a log, like the one it replaces.
     let bytes = std::fs::read(scene.path(l)).unwrap();
     assert_eq!(bytes[18..20], [2, 2]);

@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: checks
+  cancel-in-progress: true
+
 jobs:
   core:
     runs-on: ubuntu-latest
@@ -33,6 +37,10 @@ jobs:
             ~/.cargo/registry
             core/target
           key: core-sim-${{ hashFiles('core/Cargo.lock') }}
+
+      # On a Mac this uses Apple's own ICU, which is what sorts names on the iPhone.
+      - name: Test the Rust half with Apple's libraries
+        run: cd core && cargo test
 
       - name: Build the Rust half
         run: tools/build-core.sh aarch64-apple-ios-sim

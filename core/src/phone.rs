@@ -1,4 +1,5 @@
-//! The phone's media folder, `/var/mobile/Media`, over Apple's file service (AFC).
+//! The phone's media folder, `/var/mobile/Media`, over Apple's file service (AFC). Paths are
+//! relative to it, without a slash in front.
 
 use std::io::{Read as _, Write as _};
 use std::path::Path;
@@ -46,7 +47,7 @@ impl Phone {
 
     /// `None` if there's no such file.
     pub async fn stamp(&mut self, path: &str) -> Result<Option<Stamp>> {
-        let info = match tokio::time::timeout(PATIENCE, self.files.get_file_info_raw(path)).await {
+        let info = match tokio::time::timeout(PATIENCE, self.files.get_file_info_raw(format!("/{path}"))).await {
             Ok(Ok(info)) => info,
             Ok(Err(IdeviceError::Afc(AfcError::ObjectNotFound))) => return Ok(None),
             Ok(Err(e)) => return Err(trouble("look at a file", e)),
@@ -66,7 +67,7 @@ impl Phone {
     }
 
     async fn open(&mut self, path: &str, mode: u64) -> Result<u64> {
-        let header = [&mode.to_le_bytes()[..], path.as_bytes()].concat();
+        let header = [&mode.to_le_bytes()[..], b"/", path.as_bytes()].concat();
         let answer = self.ask("open a file", AfcOpcode::FileOpen, header, vec![]).await?;
         match answer.header_payload.first_chunk::<8>() {
             Some(id) => Ok(u64::from_le_bytes(*id)),
@@ -132,7 +133,7 @@ impl Phone {
         while at < path.len() {
             at = path[at + 1..].find('/').map_or(path.len(), |next| at + 1 + next);
             if self.stamp(&path[..at]).await?.is_none() {
-                self.ask("make a folder", AfcOpcode::MakeDir, path.as_bytes()[..at].to_vec(), vec![]).await?;
+                self.ask("make a folder", AfcOpcode::MakeDir, format!("/{}", &path[..at]).into(), vec![]).await?;
             }
         }
         Ok(())
@@ -140,16 +141,15 @@ impl Phone {
 
     /// Fine if it's already gone.
     pub async fn remove(&mut self, path: &str) -> Result<()> {
-        match self.ask("remove a file", AfcOpcode::RemovePath, path.as_bytes().to_vec(), vec![]).await {
+        match self.ask("remove a file", AfcOpcode::RemovePath, format!("/{path}").into(), vec![]).await {
             Err(e) if e.kind == Kind::Other && self.stamp(path).await?.is_none() => Ok(()),
             result => result.map(|_| ()),
         }
     }
 
-    /// Replaces `to` if it's there.
+    /// Whether this can replace a file that's already there is up to the phone.
     pub async fn rename(&mut self, from: &str, to: &str) -> Result<()> {
-        let header = [from.as_bytes(), &[0], to.as_bytes(), &[0]].concat();
-        self.ask("rename a file", AfcOpcode::RenamePath, header, vec![]).await?;
+        self.ask("rename a file", AfcOpcode::RenamePath, format!("/{from}\0/{to}\0").into(), vec![]).await?;
         Ok(())
     }
 }

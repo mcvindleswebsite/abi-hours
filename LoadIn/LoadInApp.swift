@@ -55,8 +55,12 @@ final class AppModel {
             let system = ProcessInfo.processInfo.operatingSystemVersion
             Core.note("Load In \(Self.version) on iOS \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)")
         }
-        if let last = LastAdded.take(), last.restarted, last.count > 0 {
-            justAdded = last.count
+        if let last = LastAdded.take() {
+            if !last.restarted {
+                adder.remindToRestart()
+            } else if last.count > 0 {
+                justAdded = last.count
+            }
         }
         #if DEBUG
         Demo.setUp(self)

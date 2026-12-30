@@ -195,24 +195,30 @@ async fn adds_songs_and_restarts() {
 
 #[tokio::test]
 async fn survives_the_connection_dropping_anywhere() {
-    let calm = Scene::new();
-    calm.add().await.unwrap();
-    let count = calm.phone.script.lock().unwrap().requests.len();
-    assert!(count > 40, "{count}");
     // No need to really wait between tries.
     tokio::time::pause();
-    for drop_at in 0..count {
-        for drop_after_doing in [false, true] {
-            let scene = Scene::new();
-            {
-                let mut script = scene.phone.script.lock().unwrap();
-                script.drop_at = Some(drop_at);
-                script.drop_after_doing = drop_after_doing;
+    for strict in [false, true] {
+        let calm = Scene::new();
+        calm.phone.script.lock().unwrap().strict = strict;
+        calm.add().await.unwrap();
+        calm.assert_added();
+        let count = calm.phone.script.lock().unwrap().requests.len();
+        assert!(count > 40, "{count}");
+        for drop_at in 0..count {
+            for drop_after_doing in [false, true] {
+                let scene = Scene::new();
+                {
+                    let mut script = scene.phone.script.lock().unwrap();
+                    script.strict = strict;
+                    script.drop_at = Some(drop_at);
+                    script.drop_after_doing = drop_after_doing;
+                }
+                let outcome = scene.add().await;
+                let place = format!("request {drop_at}, done: {drop_after_doing}, strict: {strict}");
+                assert!(outcome.is_ok(), "{place}: {outcome:?}");
+                assert_eq!(scene.phone.script.lock().unwrap().connections, 2, "{place}");
+                scene.assert_added();
             }
-            let outcome = scene.add().await;
-            assert!(outcome.is_ok(), "request {drop_at} ({drop_after_doing}): {outcome:?}");
-            assert_eq!(scene.phone.script.lock().unwrap().connections, 2);
-            scene.assert_added();
         }
     }
 }
@@ -287,6 +293,17 @@ async fn finds_out_in_time_if_it_cant_swap() {
     let e = scene.add().await.unwrap_err();
     assert_eq!(e.kind, Kind::Other);
     scene.assert_untouched();
+
+    // Refused at the last moment only: the old library goes back where it was.
+    let scene = Scene::new();
+    {
+        let mut script = scene.phone.script.lock().unwrap();
+        script.strict = true;
+        script.refuse = Some("rename iTunes_Control/iTunes/MediaLibrary.sqlitedb.loadin iTunes_Control/iTunes/MediaLibrary.sqlitedb".into());
+    }
+    let e = scene.add().await.unwrap_err();
+    assert_eq!(e.kind, Kind::Restart);
+    assert_eq!(number(&scene.library(), "SELECT COUNT(*) FROM item_extra WHERE title LIKE 'Demo %'"), 0);
 }
 
 #[tokio::test(start_paused = true)]

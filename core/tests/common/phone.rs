@@ -27,6 +27,8 @@ pub struct Script {
     gone: bool,
     /// Requests starting with this are refused.
     pub refuse: Option<String>,
+    /// Whether to refuse putting a file in the place of another.
+    pub strict: bool,
     pub free_space: Option<u64>,
     pub connections: usize,
     pub restarts: usize,
@@ -193,6 +195,9 @@ impl FakePhone {
             0x18 => {
                 let mut paths = header.split(|b| *b == 0);
                 let (from, to) = (path(paths.next().unwrap()), path(paths.next().unwrap()));
+                if to.exists() && self.script.lock().unwrap().strict {
+                    return Answer::Status(16);
+                }
                 status(std::fs::rename(from, to))
             }
             _ => panic!("operation {op:#x}"),
@@ -200,8 +205,13 @@ impl FakePhone {
     }
 }
 
+/// Every path has to start at the top, as on a real phone.
 fn describe(op: u64, header: &[u8]) -> String {
-    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim_end_matches('\0').replace('\0', " ");
+    let text = |bytes: &[u8]| {
+        let text = String::from_utf8_lossy(bytes);
+        let paths: Vec<&str> = text.trim_end_matches('\0').split('\0').map(|path| path.strip_prefix('/').unwrap()).collect();
+        paths.join(" ")
+    };
     match op {
         0x08 => format!("remove {}", text(header)),
         0x09 => format!("folder {}", text(header)),

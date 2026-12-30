@@ -27,6 +27,8 @@ const LIBRARY: &str = "iTunes_Control/iTunes/MediaLibrary.sqlitedb";
 const NEW_LIBRARY: &str = "iTunes_Control/iTunes/MediaLibrary.sqlitedb.loadin";
 /// And its name while it's being copied.
 const PART: &str = "iTunes_Control/iTunes/MediaLibrary.sqlitedb.loadin-part";
+/// The old library's name, for the moment it's in the way.
+const OLD_LIBRARY: &str = "iTunes_Control/iTunes/MediaLibrary.sqlitedb.loadin-old";
 /// Kept free on the phone, on top of what the songs need.
 const SPARE: u64 = 300_000_000;
 /// Old libraries kept to go back to.
@@ -112,6 +114,8 @@ pub type Report = Arc<dyn Fn(Step) + Send + Sync>;
 pub struct Job<C: Connect> {
     connect: C,
     phone: Option<Phone>,
+    /// Whether a file can take another's place on this phone in one go.
+    replaces: bool,
     places: Places,
     /// Set when the person presses Cancel.
     cancel: Arc<AtomicBool>,
@@ -127,7 +131,7 @@ struct Snapshot {
 
 impl<C: Connect> Job<C> {
     pub fn new(connect: C, places: Places, cancel: Arc<AtomicBool>, report: Report) -> Self {
-        Self { connect, phone: None, places, cancel, report }
+        Self { connect, phone: None, replaces: true, places, cancel, report }
     }
 
     /// Does something with the phone, connecting again if the connection drops. Whatever it is must
@@ -308,33 +312,54 @@ impl<C: Connect> Job<C> {
         let nothing = self.places.work.join("nothing");
         std::fs::write(&nothing, b"-")?;
         let wanted = fingerprint(file)?;
-        self.with(async |phone| {
-            // A rehearsal: a file takes the place of another here, as it will in the swap. If that
-            // can't be done, this is the time to find out.
-            phone.upload(&nothing, NEW_LIBRARY, &mut |_| true).await?;
-            phone.upload(file, PART, &mut |_| true).await?;
-            phone.rename(PART, NEW_LIBRARY).await?;
-            phone.download(NEW_LIBRARY, &back, &mut |_| {}).await?;
-            Ok(())
-        })
-        .await?;
+        self.replaces = self
+            .with(async |phone| {
+                phone.upload(file, PART, &mut |_| true).await?;
+                // A rehearsal: can a file take the place of another here, as it should in the swap?
+                // Whether iOS allows that isn't written down anywhere.
+                phone.upload(&nothing, NEW_LIBRARY, &mut |_| true).await?;
+                let replaces = match phone.rename(PART, NEW_LIBRARY).await {
+                    Ok(()) => true,
+                    Err(e) if e.kind == Kind::Other => {
+                        phone.remove(NEW_LIBRARY).await?;
+                        phone.rename(PART, NEW_LIBRARY).await?;
+                        false
+                    }
+                    Err(e) => return Err(e),
+                };
+                phone.download(NEW_LIBRARY, &back, &mut |_| {}).await?;
+                Ok(replaces)
+            })
+            .await?;
         let same = fingerprint(&back)? == wanted;
         _ = std::fs::remove_file(&back);
         if same { Ok(()) } else { Err(Trouble::other("The new library didn't arrive in one piece. Nothing was changed. Try again.")) }
     }
 
     /// The moment that counts. The old library's log goes first, or it would be taken for the new
-    /// one's.
+    /// one's. Written so that it can be picked up wherever it was cut off.
     async fn swap(&mut self) -> Result<()> {
         (self.report)(Step::Swapping);
+        let replaces = self.replaces;
+        note(if replaces { "swapping in one go" } else { "swapping by moving the old library aside" });
         self.with(async |phone| {
-            // On a second try it may be done already.
-            if phone.stamp(NEW_LIBRARY).await?.is_none() {
-                return Ok(());
+            if phone.stamp(NEW_LIBRARY).await?.is_some() {
+                if phone.stamp(LIBRARY).await?.is_some() {
+                    phone.remove(&format!("{LIBRARY}-shm")).await?;
+                    phone.remove(&format!("{LIBRARY}-wal")).await?;
+                    if !replaces {
+                        phone.remove(OLD_LIBRARY).await?;
+                        phone.rename(LIBRARY, OLD_LIBRARY).await?;
+                    }
+                }
+                if let Err(e) = phone.rename(NEW_LIBRARY, LIBRARY).await {
+                    if !replaces && e.kind != Kind::Lost {
+                        phone.rename(OLD_LIBRARY, LIBRARY).await?;
+                    }
+                    return Err(e);
+                }
             }
-            phone.remove(&format!("{LIBRARY}-shm")).await?;
-            phone.remove(&format!("{LIBRARY}-wal")).await?;
-            phone.rename(NEW_LIBRARY, LIBRARY).await
+            if replaces { Ok(()) } else { phone.remove(OLD_LIBRARY).await }
         })
         .await
         .map_err(|e| {

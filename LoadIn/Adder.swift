@@ -97,6 +97,11 @@ final class Adder {
         Core.cancel()
     }
 
+    /// The library was changed before this app closed, and the iPhone hasn't restarted since.
+    func remindToRestart() {
+        phase = .needsRestart
+    }
+
     func fail(_ error: CoreError) {
         phase = .failed(error)
     }

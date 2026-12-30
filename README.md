@@ -24,7 +24,7 @@ https://github.com/mcvindleswebsite/load-in/releases/latest/download/LoadIn.ipa
 
 - MP3, M4A (AAC and Apple Lossless), FLAC, WAV and AIFF go in untouched. Videos, Opus and other files iOS can read are converted first.
 - Leave **Sync Library** on if you use Apple Music. Turning it off removes your downloads.
-- Songs added this way are on this iPhone only. They don't sync to your other devices.
+- Songs added this way are on this iPhone only. They don't sync to your other devices, and with Sync Library on, marking them as a favourite may not stick.
 - To take a song out, delete it in Music like any other.
 - Before every change, Load In keeps a copy of Music's library. Settings › Earlier libraries goes back to one.
 

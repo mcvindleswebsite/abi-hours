@@ -112,7 +112,11 @@ private struct PairSteps: View {
     var body: some View {
         switch app.pairing.phase {
         case .idle, .done:
-            Text("You’ll get a six-digit code to type into Settings.")
+            if app.device.isOnMobileDataOnly {
+                Text("Join a Wi-Fi network first. iOS doesn’t pair over mobile data.")
+                    .fontWeight(.semibold)
+            }
+            Text("You’ll get a six-digit code to type into Settings. iOS asks two things first: local network is needed to pair, and notifications let the code pop up when you need it.")
             startButton("Get a code")
         case .starting:
             ProgressView()
@@ -133,7 +137,9 @@ private struct PairSteps: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("In Settings, open Privacy & Security, then Developer Mode.")
                     Text("Scroll to the bottom and tap **Pair with Load In**.")
-                    Text("Enter your passcode, then the code. It also pops up as a notification when it’s asked for.")
+                    Text("Enter your passcode, then the code. It pops up as a notification when it’s asked for.")
+                    Text("Not there? Turn on Developer Mode on that page first. Your iPhone restarts, and then you can get a new code here.")
+                        .foregroundStyle(.secondary)
                 }
                 Button("Open Settings") { Device.openSettings() }
             }

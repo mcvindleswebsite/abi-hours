@@ -58,7 +58,7 @@ final class Adder {
                 queue.markInMusic(Set(songs.map(\.id)))
                 self.phase = .nothingNew
             } else {
-                self.phase = outcome.restarting ? .restarting : .needsRestart
+                self.finish(outcome)
             }
         }
     }
@@ -71,21 +71,33 @@ final class Adder {
         var request = reach(device)
         request["do"] = "restore"
         request["backup"] = backup.filePath
-        run(request) { outcome in
-            self.phase = outcome.restarting ? .restarting : .needsRestart
-        }
+        run(request) { self.finish($0) }
     }
 
     func restart(device: Device) {
         var request = reach(device)
         request["do"] = "restart"
-        phase = .restarting
+        waitForRestart()
         Task {
             do {
                 try await Core.perform(request)
             } catch {
                 phase = .needsRestart
             }
+        }
+    }
+
+    private func finish(_ outcome: Core.Outcome) {
+        if outcome.restarting { waitForRestart() } else { phase = .needsRestart }
+    }
+
+    /// The iPhone said it would, so it should be off within seconds. If this app is still here a
+    /// while later, it isn't happening.
+    private func waitForRestart() {
+        phase = .restarting
+        Task {
+            try? await Task.sleep(for: .seconds(45))
+            if phase == .restarting { phase = .needsRestart }
         }
     }
 

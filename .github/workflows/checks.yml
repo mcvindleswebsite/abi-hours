@@ -29,6 +29,19 @@ jobs:
           pip install cryptography
           sudo env "PATH=$PATH" "HOME=$HOME" core/tests/end-to-end.sh
 
+  # On a Mac this uses Apple's own ICU, which is what sorts names on the iPhone.
+  core-on-a-mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: core-mac-${{ hashFiles('core/Cargo.lock') }}
+      - run: cd core && cargo test
+
   app:
     runs-on: macos-26
     steps:
@@ -40,10 +53,6 @@ jobs:
             ~/.cargo/registry
             core/target
           key: core-sim-${{ hashFiles('core/Cargo.lock') }}
-
-      # On a Mac this uses Apple's own ICU, which is what sorts names on the iPhone.
-      - name: Test the Rust half with Apple's libraries
-        run: cd core && cargo test
 
       - name: Build the Rust half
         run: tools/build-core.sh aarch64-apple-ios-sim

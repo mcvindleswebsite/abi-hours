@@ -1,0 +1,7 @@
+.DS_Store
+*.xcodeproj
+Support/
+build/
+Payload/
+*.ipa
+core/target/

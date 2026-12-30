@@ -1,0 +1,64 @@
+[package]
+name = "loadin_core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# staticlib for the app, rlib for the tests.
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# Talks to the phone's own services (pairing, tunnel, files, restart). MIT.
+idevice = { version = "=0.1.69", default-features = false, features = [
+  "ring",
+  "tcp",
+  "rsd",
+  "remote_pairing",
+  "tunnel_tcp_stack",
+  "afc",
+  "heartbeat",
+  "notification_proxy",
+  "diagnostics_relay",
+] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "macros", "io-util"] }
+
+# The music library is a SQLite database.
+rusqlite = { version = "0.40", features = ["bundled"] }
+# Reads titles, artists and covers out of audio files.
+lofty = "0.25"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+libc = "0.2"
+socket2 = "0.6"
+rand = "0.10"
+
+# On-device pairing (src/pair), the same versions idevice uses.
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+ed25519-dalek = { version = "3", features = ["rand_core"] }
+hkdf = "0.12"
+idevice-srp = "0.6"
+plist = "1.8"
+plist-macro = "0.1.6"
+sha2 = "0.10"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["test-util"] }
+
+[profile.release]
+opt-level = "s"
+debug = false
+strip = "debuginfo"
+panic = "unwind"
+
+# The tests do a lot of hashing and SQL.
+[profile.dev]
+opt-level = 1
+[profile.dev.package."*"]
+opt-level = 3

@@ -1,0 +1,67 @@
+name: Checks
+
+# Tests, and pictures of every screen (pushed to the "screenshots" branch).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: core-tests-${{ hashFiles('core/Cargo.lock') }}
+      - run: cd core && cargo test
+
+  app:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: core-sim-${{ hashFiles('core/Cargo.lock') }}
+
+      - name: Build the Rust half
+        run: tools/build-core.sh aarch64-apple-ios-sim
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Test in the simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LoadIn.xcodeproj \
+            -scheme LoadIn \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" \
+            test 2>&1 | grep -E "error:|warning: .*LoadIn/|Test Case|CONVERTED|Executed|\*\* |failed" 
+
+      - name: Take pictures
+        if: always()
+        run: tools/screenshots.sh
+
+      - name: Publish the pictures
+        if: always()
+        run: |
+          cd shots
+          git init -q -b screenshots
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screenshots of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" screenshots
